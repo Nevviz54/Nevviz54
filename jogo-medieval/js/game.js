@@ -921,6 +921,8 @@ function criarProjetil(op) {
         bumerangue: !!op.bumerangue,
         teleguiado: op.teleguiado || 0,
         atraso: op.atraso || 0,
+        cura: op.cura || 0,
+        trilha: op.trilha || null, trilhaT: 0,
         fonte: op.fonte || Game.armaAtual,
         alcance: op.alcance || 0,
         andou: 0, voltando: false,
@@ -975,6 +977,20 @@ function atualizarProjeteis(dt) {
         b.y += b.vy * dt;
         b.rot += b.gira * dt;
 
+        // rastro: o Mjölnir vai largando raios pelo caminho
+        if (b.trilha) {
+            b.trilhaT -= dt;
+            if (b.trilhaT <= 0) {
+                b.trilhaT = b.trilha.intervalo;
+                if (b.trilha.tipo === 'raio') {
+                    criarEfeito({ tipo: 'raio', x: b.x, y: b.y, vida: 0.22, raio: b.trilha.raio, semente: randInt(0, 9999) });
+                } else {
+                    criarEfeito({ tipo: 'explosao', x: b.x, y: b.y, raio: b.trilha.raio, vida: 0.25, cor: b.cor });
+                }
+                danoNaArea(b.x, b.y, b.trilha.raio, b.trilha.dano, 70, b.fonte);
+            }
+        }
+
         // colisão com monstros
         Game.grade.query(b.x, b.y, b.raio + 30, e => {
             if (b.morto || e.morto || b.acertados.has(e.id)) return;
@@ -982,6 +998,7 @@ function atualizarProjeteis(dt) {
             if (dist2(b.x, b.y, e.x, e.y) <= rr * rr) {
                 b.acertados.add(e.id);
                 aplicarDano(e, b.dano, b.vx, b.vy, b.knock, b.fonte);
+                if (b.cura) curarJogador(b.cura);       // lâminas que devolvem vida
                 if (b.perfura > 0) b.perfura--;
                 else finalizarProjetil(b, true);
             }
@@ -2271,6 +2288,32 @@ function montarLoja() {
 }
 
 /* ----------------------- subir de nível ----------------------- */
+/** Qual item essa arma precisa para evoluir (para mostrar na carta). */
+function dicaDaArma(armaId) {
+    const def = ARMAS[armaId];
+    if (!def || !def.evolucao) return null;
+    const passivo = PASSIVOS[def.evolucao.passivo];
+    return {
+        texto: passivo.icone + ' ' + passivo.nome,
+        evo: ARMAS[def.evolucao.arma].nome,
+        tem: (Game.jogador.passivos[def.evolucao.passivo] || 0) >= 1
+    };
+}
+
+/** Quais armas suas esse item faz evoluir (para mostrar na carta do item). */
+function dicaDoItem(passivoId) {
+    const p = Game.jogador;
+    const armas = p.armas
+        .map(a => ARMAS[a.id])
+        .filter(d => d && d.evolucao && d.evolucao.passivo === passivoId);
+    if (!armas.length) return null;
+    return {
+        texto: armas.map(d => d.icone + ' ' + d.nome).join(' e '),
+        evo: armas.map(d => ARMAS[d.evolucao.arma].nome).join(' / '),
+        tem: true
+    };
+}
+
 function gerarOpcoes(qtd) {
     const p = Game.jogador;
     const opcoes = [];
@@ -2280,7 +2323,7 @@ function gerarOpcoes(qtd) {
         const def = ARMAS[arma.id];
         if (def.evolucao && arma.nivel >= def.max) {
             const pas = def.evolucao.passivo;
-            if ((p.passivos[pas] || 0) >= PASSIVOS[pas].max) {
+            if ((p.passivos[pas] || 0) >= 1) {        // basta ter o item, em qualquer nível
                 const evo = ARMAS[def.evolucao.arma];
                 opcoes.push({
                     tipo: 'evolucao', id: def.evolucao.arma, de: arma.id,
@@ -2297,7 +2340,8 @@ function gerarOpcoes(qtd) {
         if (arma.nivel < def.max) {
             pool.push({
                 tipo: 'arma', id: arma.id, titulo: def.nome, icone: def.icone,
-                sub: 'Nível ' + (arma.nivel + 1), desc: def.proximo(arma.nivel)
+                sub: 'Nível ' + (arma.nivel + 1), desc: def.proximo(arma.nivel),
+                dica: dicaDaArma(arma.id)
             });
         }
     }
@@ -2306,7 +2350,8 @@ function gerarOpcoes(qtd) {
         if (p.passivos[id] < def.max) {
             pool.push({
                 tipo: 'passivo', id, titulo: def.nome, icone: def.icone,
-                sub: 'Nível ' + (p.passivos[id] + 1), desc: def.porNivel
+                sub: 'Nível ' + (p.passivos[id] + 1), desc: def.porNivel,
+                dica: dicaDoItem(id)
             });
         }
     }
@@ -2314,14 +2359,20 @@ function gerarOpcoes(qtd) {
         for (const id in ARMAS) {
             const def = ARMAS[id];
             if (def.oculta || p.armas.find(a => a.id === id)) continue;
-            pool.push({ tipo: 'novaArma', id, titulo: def.nome, icone: def.icone, sub: 'NOVA ARMA', desc: def.desc });
+            pool.push({
+                tipo: 'novaArma', id, titulo: def.nome, icone: def.icone,
+                sub: 'NOVA ARMA', desc: def.desc, dica: dicaDaArma(id)
+            });
         }
     }
     if (Object.keys(p.passivos).length < 6) {
         for (const id in PASSIVOS) {
             if (p.passivos[id]) continue;
             const def = PASSIVOS[id];
-            pool.push({ tipo: 'novoPassivo', id, titulo: def.nome, icone: def.icone, sub: 'NOVO ITEM', desc: def.desc });
+            pool.push({
+                tipo: 'novoPassivo', id, titulo: def.nome, icone: def.icone,
+                sub: 'NOVO ITEM', desc: def.desc, dica: dicaDoItem(id)
+            });
         }
     }
 
@@ -2358,6 +2409,11 @@ function abrirTelaNivel() {
             <div class="nivel-sub">${o.sub}</div>
             <div class="nivel-nome">${o.titulo}</div>
             <div class="nivel-desc">${o.desc}</div>
+            ${o.dica ? `<div class="nivel-combina${o.dica.tem ? ' pronto' : ''}">
+                <span class="combina-rotulo">${o.dica.tem ? '✓ combina com' : 'combina com'}</span>
+                <span class="combina-item">${o.dica.texto}</span>
+                <span class="combina-vira">vira ${o.dica.evo}</span>
+            </div>` : ''}
         `;
         b.addEventListener('click', () => {
             Som.efeito('ui');

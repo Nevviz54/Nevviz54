@@ -201,6 +201,7 @@ const ARMAS = {
             };
         },
         proximo(n) { return (n + 1) % 3 === 2 ? '+1 machado' : '+dano e alcance'; },
+        evolucao: { arma: 'carrasco', passivo: 'trevo' },
         disparar(arma) {
             const p = Game.jogador, s = this.stats(arma.nivel);
             const alvo = inimigoMaisProximo(p.x, p.y, 600);
@@ -330,6 +331,7 @@ const ARMAS = {
             return { dano: 9 + n * 4, qtd: 2 + Math.floor(n / 2), raio: 74 + n * 5, vel: 2.1 + n * 0.09 };
         },
         proximo(n) { return (n + 1) % 2 === 0 ? '+1 escudo' : '+dano e giro mais rápido'; },
+        evolucao: { arma: 'coroa', passivo: 'amuleto' },
         continua: true,
         atualizar(arma, dt) {
             const p = Game.jogador, s = this.stats(arma.nivel);
@@ -365,6 +367,7 @@ const ARMAS = {
             return { dano: 22 + n * 9, recarga: 2.6 - n * 0.14, qtd: 1 + Math.floor((n + 1) / 2), raio: 46 + n * 4 };
         },
         proximo(n) { return (n + 1) % 2 === 1 ? '+1 raio' : '+dano e área'; },
+        evolucao: { arma: 'tempestade', passivo: 'ampulheta' },
         disparar(arma) {
             const s = this.stats(arma.nivel);
             const alvos = inimigosNaTela(s.qtd);
@@ -387,6 +390,7 @@ const ARMAS = {
             return { dano: 7 + n * 3, recarga: 0.62 - n * 0.035, qtd: 1 + Math.floor(n / 2), perfura: n >= 6 ? 2 : 1 };
         },
         proximo(n) { return (n + 1) % 2 === 0 ? '+1 adaga' : '+dano e velocidade'; },
+        evolucao: { arma: 'sanguinarias', passivo: 'relicario' },
         disparar(arma) {
             const p = Game.jogador, s = this.stats(arma.nivel);
             const alvo = inimigoMaisProximo(p.x, p.y, 520);
@@ -461,6 +465,7 @@ const ARMAS = {
             return { dano: 11 + n * 4.5, recarga: 1.5 - n * 0.09, qtd: 2 + Math.floor(n / 2), vel: 250 + n * 10 };
         },
         proximo(n) { return (n + 1) % 2 === 0 ? '+1 runa' : '+dano e recarga mais rápida'; },
+        evolucao: { arma: 'olho', passivo: 'tomo' },
         disparar(arma) {
             const p = Game.jogador, s = this.stats(arma.nivel);
             for (let i = 0; i < s.qtd; i++) {
@@ -538,6 +543,7 @@ const ARMAS = {
             return { dano: 26 + n * 11, recarga: 2.4 - n * 0.11, raio: 74 + n * 8, qtd: n >= 5 ? 2 : 1 };
         },
         proximo(n) { return (n + 1) === 5 ? '+1 martelo' : '+dano e explosão maior'; },
+        evolucao: { arma: 'mjolnir', passivo: 'armadura' },
         disparar(arma) {
             const p = Game.jogador, s = this.stats(arma.nivel);
             const alvo = inimigoMaisProximo(p.x, p.y, 620);
@@ -551,6 +557,152 @@ const ARMAS = {
                 });
             }
             Som.efeito('machado');
+        }
+    },
+
+    /* ---------- Evoluções das armas restantes ---------- */
+
+    carrasco: {
+        nome: 'Machado do Carrasco', icone: '🪓', max: 1, oculta: true, evoluida: true,
+        desc: 'Cinco machados enormes que ceifam a horda inteira e voltam.',
+        stats() { return { dano: 82, recarga: 1.0, qtd: 5, alcance: 330 }; },
+        proximo() { return 'No poder máximo'; },
+        disparar(arma) {
+            const p = Game.jogador, s = this.stats();
+            const alvo = inimigoMaisProximo(p.x, p.y, 700);
+            const base = alvo ? angleTo(p.x, p.y, alvo.x, alvo.y) : (p.olhar >= 0 ? 0 : Math.PI);
+            for (let i = 0; i < s.qtd; i++) {
+                criarProjetil({
+                    x: p.x, y: p.y - 6, ang: base + (i - (s.qtd - 1) / 2) * 0.5, vel: V(480),
+                    dano: D(s.dano), perfura: 99, vida: 2.8,
+                    tipo: 'machado', raio: 24, cor: '#ffd24a', knock: 260,
+                    bumerangue: true, alcance: A(s.alcance), gira: 20
+                });
+            }
+            Som.efeito('machado');
+        }
+    },
+
+    coroa: {
+        nome: 'Coroa de Almas', icone: '👑', max: 1, oculta: true, evoluida: true,
+        desc: 'Oito almas giram por você, ferindo tudo e puxando as gemas do chão.',
+        stats() { return { dano: 30, qtd: 8, raio: 128, vel: 2.9 }; },
+        proximo() { return 'No poder máximo'; },
+        continua: true,
+        atualizar(arma, dt) {
+            const p = Game.jogador, s = this.stats();
+            arma.ang = (arma.ang || 0) + s.vel * dt;
+            arma.golpe = (arma.golpe || 0) - dt;
+            arma.puxao = (arma.puxao || 0) - dt;
+            const bate = arma.golpe <= 0;
+            if (bate) arma.golpe = 0.2;
+
+            arma.pos = [];
+            for (let i = 0; i < s.qtd; i++) {
+                const a = arma.ang + (i / s.qtd) * TAU;
+                const x = p.x + Math.cos(a) * A(s.raio);
+                const y = p.y + Math.sin(a) * A(s.raio) * 0.8;
+                arma.pos.push({ x, y });
+                if (bate) danoNaArea(x, y, 26 * p.areaMul, D(s.dano), 240);
+            }
+
+            // as almas também arrastam as gemas espalhadas
+            if (arma.puxao <= 0) {
+                arma.puxao = 0.5;
+                const alcance = A(s.raio) * 2.6;
+                for (const c of Game.coletaveis) {
+                    if (c.tipo === 'gema' && !c.atraido &&
+                        dist2(c.x, c.y, p.x, p.y) < alcance * alcance) c.atraido = true;
+                }
+            }
+        },
+        desenhar(arma, g) {
+            if (!arma.pos) return;
+            for (const o of arma.pos) {
+                desenharBrilho(g, o.x, o.y, 26, 'rgba(190,160,255,0.6)', 0.65);
+                g.fillStyle = '#efe4ff';
+                g.beginPath(); g.arc(o.x, o.y, 10, 0, TAU); g.fill();
+                g.strokeStyle = '#a07be0'; g.lineWidth = 2; g.stroke();
+            }
+        }
+    },
+
+    tempestade: {
+        nome: 'Tempestade de Odin', icone: '🌩️', max: 1, oculta: true, evoluida: true,
+        desc: 'Uma tempestade que não para: raios caem sem descanso.',
+        stats() { return { dano: 66, recarga: 0.45, qtd: 4, raio: 78 }; },
+        proximo() { return 'No poder máximo'; },
+        disparar(arma) {
+            const s = this.stats();
+            const alvos = inimigosNaTela(s.qtd);
+            if (!alvos.length) return;
+            for (let i = 0; i < s.qtd; i++) {
+                const alvo = alvos[i % alvos.length];
+                const x = alvo.x + rand(-14, 14), y = alvo.y;
+                criarEfeito({ tipo: 'raio', x, y, vida: 0.26, raio: A(s.raio), semente: randInt(0, 9999) });
+                danoNaArea(x, y, A(s.raio), D(s.dano), 150);
+            }
+            Som.efeito('raio');
+        }
+    },
+
+    sanguinarias: {
+        nome: 'Lâminas Sanguinárias', icone: '🩸', max: 1, oculta: true, evoluida: true,
+        desc: 'Adagas malditas: cada corte devolve um pouco da sua vida.',
+        stats() { return { dano: 34, recarga: 0.3, qtd: 3, perfura: 3, cura: 0.4 }; },
+        proximo() { return 'No poder máximo'; },
+        disparar(arma) {
+            const p = Game.jogador, s = this.stats();
+            const alvo = inimigoMaisProximo(p.x, p.y, 620);
+            const base = alvo ? angleTo(p.x, p.y, alvo.x, alvo.y) : (p.olhar >= 0 ? 0 : Math.PI);
+            for (let i = 0; i < s.qtd; i++) {
+                criarProjetil({
+                    x: p.x, y: p.y - 4, ang: base + (i - 1) * 0.14, vel: V(700),
+                    dano: D(s.dano), perfura: s.perfura, vida: 1.2,
+                    tipo: 'faca', raio: 8, cor: '#ff6b7b', knock: 70,
+                    cura: s.cura, atraso: i * 0.05
+                });
+            }
+            Som.efeito('flecha');
+        }
+    },
+
+    olho: {
+        nome: 'Olho de Odin', icone: '👁️', max: 1, oculta: true, evoluida: true,
+        desc: 'Runas que enxergam tudo, perseguem sem errar e atravessam.',
+        stats() { return { dano: 50, recarga: 0.7, qtd: 6, vel: 330, perfura: 2 }; },
+        proximo() { return 'No poder máximo'; },
+        disparar(arma) {
+            const p = Game.jogador, s = this.stats();
+            for (let i = 0; i < s.qtd; i++) {
+                criarProjetil({
+                    x: p.x, y: p.y - 6, ang: (i / s.qtd) * TAU, vel: V(s.vel),
+                    dano: D(s.dano), perfura: s.perfura, vida: 3.6,
+                    tipo: 'runa', raio: 12, cor: '#ffd24a', knock: 90,
+                    teleguiado: 6.5
+                });
+            }
+            Som.efeito('magia');
+        }
+    },
+
+    mjolnir: {
+        nome: 'Mjölnir', icone: '🔨', max: 1, oculta: true, evoluida: true,
+        desc: 'O martelo do trovão: atravessa a horda deixando raios no caminho e volta.',
+        stats() { return { dano: 104, recarga: 1.15, raio: 140, danoRaio: 46 }; },
+        proximo() { return 'No poder máximo'; },
+        disparar(arma) {
+            const p = Game.jogador, s = this.stats();
+            const alvo = inimigoMaisProximo(p.x, p.y, 700);
+            const base = alvo ? angleTo(p.x, p.y, alvo.x, alvo.y) : (p.olhar >= 0 ? 0 : Math.PI);
+            criarProjetil({
+                x: p.x, y: p.y - 6, ang: base, vel: V(430),
+                dano: D(s.dano), perfura: 99, vida: 3,
+                tipo: 'martelo', raio: 22, cor: '#ffe9a8', knock: 320, gira: 12,
+                bumerangue: true, alcance: A(300),
+                trilha: { intervalo: 0.16, raio: A(s.raio) * 0.45, dano: D(s.danoRaio), tipo: 'raio' }
+            });
+            Som.efeito('raio');
         }
     }
 };
