@@ -214,7 +214,8 @@ function iniciarPartida(heroiId, dificuldade) {
         ouroMul: b.ouro,
         nivel: 1, xp: 0, xpProx: 10,
         armas: [], passivos: {},
-        invuln: 0, vidas: b.vidas, rerolagens: b.rerolagens, morto: false
+        invuln: 0, vidas: b.vidas, rerolagens: b.rerolagens, morto: false,
+        recargaPoder: 0, contagemPoder: 0, proximoCritico: false, bencao: 0
     };
     darArma(heroi.arma);
 
@@ -295,6 +296,7 @@ function atualizar(dt) {
     if (dir.m > 0.05) p.passo += dt * 9 * dir.m;
 
     if (p.invuln > 0) p.invuln -= dt;
+    atualizarPoder(dt);
     if (p.regen > 0 && p.vida < p.vidaMax) {
         p.vida = Math.min(p.vidaMax, p.vida + p.regen * dt);
         Game.hudSujo = true;
@@ -313,6 +315,7 @@ function atualizar(dt) {
                 const s = def.stats(arma.nivel);
                 arma.timer = Math.max(0.08, s.recarga * p.recargaMul);
                 def.disparar(arma);
+                poderRepeteAtaque(arma, def);
             }
         }
     }
@@ -364,6 +367,153 @@ function atualizar(dt) {
     if (!Game.purgatorio && !Game.infinito && Game.tempo >= Game.DURACAO + 30 && !Game.chefeAtivo) vencer();
 
     atualizarHUD();
+}
+
+/* =========================================================
+   PODERES DOS HERÓIS
+   Tudo automático: os ganchos abaixo são chamados pelo resto
+   do jogo nos momentos certos.
+   ========================================================= */
+
+/** Recarrega os poderes que dependem de tempo. */
+function atualizarPoder(dt) {
+    const p = Game.jogador;
+    if (p.recargaPoder > 0) p.recargaPoder = Math.max(0, p.recargaPoder - dt);
+    if (p.bencao > 0) p.bencao = Math.max(0, p.bencao - dt);
+}
+
+/**
+ * Chamado antes do herói levar dano.
+ * Devolve true quando o golpe foi anulado (muralha ou esquiva).
+ */
+function poderAparaGolpe() {
+    const p = Game.jogador;
+
+    // Ladino: some das sombras e revida com crítico
+    if (p.heroi === 'ladino' && chance(PODERES.ladino.chance)) {
+        p.proximoCritico = true;
+        p.invuln = Math.max(p.invuln, 0.25);
+        criarTexto(p.x, p.y - 36, 'ESQUIVA!', '#9fe8ff', 18);
+        criarParticulas(p.x, p.y - 12, 8, '#9fe8ff', 150);
+        Som.efeito('ui');
+        return true;
+    }
+
+    // Cavaleiro: a muralha segura um golpe e joga a horda para longe
+    if (p.heroi === 'cavaleiro' && p.recargaPoder <= 0) {
+        const po = PODERES.cavaleiro;
+        p.recargaPoder = po.recarga;
+        p.invuln = Math.max(p.invuln, 0.5);
+        danoNaArea(p.x, p.y, A(po.raio), po.dano * p.danoMul, po.empurrao, 'poder');
+        criarEfeito({ tipo: 'aneis', x: p.x, y: p.y, raio: A(po.raio), vida: 0.45, cor: '#bfe0f5' });
+        criarTexto(p.x, p.y - 38, 'BLOQUEADO!', '#bfe0f5', 19);
+        Game.tremor = Math.max(Game.tremor, 7);
+        Som.efeito('espada');
+        return true;
+    }
+    return false;
+}
+
+/** Chamado depois do herói levar dano (Paladino). */
+function poderAposGolpe() {
+    const p = Game.jogador;
+    if (p.heroi !== 'paladino' || p.morto) return;
+    const po = PODERES.paladino;
+    if (p.recargaPoder > 0 || p.vida <= 0) return;
+    if (p.vida / p.vidaMax > po.limiar) return;
+
+    p.recargaPoder = po.recarga;
+    curarJogador(p.vidaMax * po.cura);
+    p.invuln = Math.max(p.invuln, po.invuln);
+    p.bencao = po.bencao;                                   // a luz também ataca e fortalece
+    danoNaArea(p.x, p.y, A(po.raio), po.dano * p.danoMul, 420, 'poder');
+    criarEfeito({ tipo: 'explosao', x: p.x, y: p.y, raio: A(po.raio), vida: 0.5, cor: '#ffe9a8' });
+    criarEfeito({ tipo: 'aneis', x: p.x, y: p.y, raio: 190, vida: 0.6, cor: '#ffe9a8' });
+    Game.tremor = Math.max(Game.tremor, 9);
+    desenharAuraPoder.brilho = 1;
+    criarTexto(p.x, p.y - 42, 'LUZ GUARDIÃ!', '#ffe9a8', 20);
+    Som.efeito('cura');
+    Som.efeito('nivel');
+}
+
+/** Multiplicador de dano que vem do poder do herói. */
+function poderMultiplicaDano(alvo) {
+    const p = Game.jogador;
+    if (p.heroi === 'arqueiro' && alvo) {
+        const po = PODERES.arqueiro;
+        const d = dist(p.x, p.y, alvo.x, alvo.y);
+        const t = clamp((d - po.perto) / (po.longe - po.perto), 0, 1);
+        return 1 + t * po.bonus;
+    }
+    if (p.heroi === 'barbaro') {
+        const po = PODERES.barbaro;
+        const fracao = clamp(p.vida / p.vidaMax, 0, 1);
+        if (fracao >= po.comeca) return 1;                  // com vida cheia, sem bônus
+        const falta = (po.comeca - fracao) / po.comeca;
+        return 1 + falta * po.bonus;
+    }
+    if (p.heroi === 'paladino' && p.bencao > 0) {
+        return 1 + PODERES.paladino.bonusBencao;
+    }
+    return 1;
+}
+
+/** Chamado logo após uma arma disparar (Bruxa). */
+function poderRepeteAtaque(arma, def) {
+    const p = Game.jogador;
+    if (p.heroi !== 'bruxa' || def.continua) return;
+    if (!chance(PODERES.bruxa.chance)) return;
+    def.disparar(arma);
+    criarEfeito({ tipo: 'aneis', x: p.x, y: p.y, raio: 52, vida: 0.3, cor: '#c79bff' });
+}
+
+/** Chamado a cada abate (Valquíria). */
+function poderConta(abatido) {
+    const p = Game.jogador;
+    if (p.heroi !== 'valquiria') return;
+    const po = PODERES.valquiria;
+    p.contagemPoder = (p.contagemPoder || 0) + 1;
+    if (p.contagemPoder < po.abates) return;
+
+    p.contagemPoder = 0;
+    const alvos = inimigosNaTela(po.raios);
+    for (const alvo of alvos) {
+        criarEfeito({ tipo: 'raio', x: alvo.x, y: alvo.y, vida: 0.3, raio: 70, semente: randInt(0, 9999) });
+    }
+    danoNaArea(p.x, p.y, Math.max(meiaLargura(), meiaAltura()) + 80, po.dano * p.danoMul, 240, 'poder');
+    criarTexto(p.x, p.y - 44, 'IRA DE VALHALLA!', '#ffe9a8', 21);
+    Game.tremor = Math.max(Game.tremor, 12);
+    Som.efeito('raio');
+}
+
+/** Marca no chão quando o poder do herói está pronto. */
+function desenharAuraPoder(g) {
+    const p = Game.jogador;
+    if (!p || p.oculto) return;
+
+    if (p.heroi === 'cavaleiro' && p.recargaPoder <= 0) {
+        const pulso = 0.6 + 0.4 * Math.sin(Game.tempo * 3);
+        g.save();
+        g.globalAlpha = 0.3 + 0.25 * pulso;
+        g.strokeStyle = '#bfe0f5';
+        g.lineWidth = 2;
+        g.beginPath(); g.ellipse(p.x, p.y - 16, 26, 30, 0, 0, TAU); g.stroke();
+        g.restore();
+        g.globalAlpha = 1;
+    }
+
+    if (p.heroi === 'paladino' && p.recargaPoder <= 0) {
+        desenharBrilho(g, p.x, p.y - 12, 40, 'rgba(255,233,168,0.3)', 0.45);
+    }
+    if (p.bencao > 0) {
+        const pulso = 0.6 + 0.4 * Math.sin(Game.tempo * 8);
+        desenharBrilho(g, p.x, p.y - 14, 52 * pulso, 'rgba(255,240,190,0.55)', 0.7);
+    }
+
+    if (p.heroi === 'barbaro') {
+        const falta = 1 - clamp(p.vida / p.vidaMax, 0, 1);
+        if (falta > 0.25) desenharBrilho(g, p.x, p.y - 12, 34 + falta * 22, 'rgba(255,70,50,0.38)', falta);
+    }
 }
 
 /* =========================================================
@@ -1132,8 +1282,10 @@ function atualizarZonas(dt) {
 function aplicarDano(e, dano, dirX, dirY, knock, fonte) {
     const p = Game.jogador;
     let critico = false;
-    let valor = dano;
-    if (Math.random() < 0.05 + p.sorte * 0.35) { critico = true; valor *= 2; }
+    let valor = dano * poderMultiplicaDano(e);
+    if (p.proximoCritico) { p.proximoCritico = false; critico = true; }
+    else if (Math.random() < 0.05 + p.sorte * 0.35) critico = true;
+    if (critico) valor *= 2;
     const efetivo = Math.min(valor, Math.max(0, e.vida));   // não conta exagero no alvo morto
     e.vida -= valor;
 
@@ -1165,6 +1317,7 @@ function matarInimigo(e) {
     if (e.morto) return;
     e.morto = true;
     Game.abates++;
+    poderConta(e);
     criarParticulas(e.x, e.y, e.chefe ? 26 : (e.elite ? 14 : 6), e.chefe ? '#ff5a5a' : '#c0393b', e.chefe ? 220 : 130);
     Som.efeito('morte');
 
@@ -1238,6 +1391,7 @@ function danoNoJogador(dano, culpado) {
     const p = Game.jogador;
     if (p.invuln > 0 || p.morto) return;
     if (culpado) Game.ultimoAgressor = culpado;
+    if (poderAparaGolpe()) return;
     const reducao = clamp(p.armadura * 0.035, 0, 0.7);
     const valor = Math.max(1, dano * (1 - reducao));
     p.vida -= valor;
@@ -1249,6 +1403,7 @@ function danoNoJogador(dano, culpado) {
     setTimeout(() => document.getElementById('flash-dano').classList.remove('ativo'), 120);
     Game.hudSujo = true;
     if (p.vida <= 0) morrerJogador();
+    else poderAposGolpe();
 }
 
 function danoAoJogadorSeDentro(x, y, raio, dano, culpado) {
@@ -1420,8 +1575,20 @@ function ganharXP(v) {
 /* =========================================================
    EFEITOS VISUAIS E TEXTOS
    ========================================================= */
+// Efeitos que contam a história da luta não podem ser descartados quando
+// a tela está cheia de partículas: eles furam a fila.
+const EFEITOS_IMPORTANTES = {
+    raio: 1, explosao: 1, aneis: 1, aviso: 1, avisoArco: 1, golpeArco: 1, meteoro: 1
+};
+
 function criarEfeito(op) {
-    if (Game.efeitos.length > 500) return;
+    if (Game.efeitos.length > 500) {
+        if (!EFEITOS_IMPORTANTES[op.tipo]) return;
+        // abre espaço jogando fora a partícula mais antiga
+        const i = Game.efeitos.findIndex(f => f.tipo === 'particula');
+        if (i < 0) return;
+        Game.efeitos.splice(i, 1);
+    }
     Game.efeitos.push({
         tipo: op.tipo, x: op.x, y: op.y,
         raio: op.raio || 20, vida: op.vida || 0.3, vidaMax: op.vida || 0.3,
@@ -1739,6 +1906,7 @@ function desenharJogador(g) {
     // um brilho discreto embaixo do herói: no meio da horda,
     // sem isso é fácil perder de vista quem é você
     desenharBrilho(g, p.x, p.y - 4, 30, 'rgba(255,228,150,0.34)', 0.55);
+    desenharAuraPoder(g);
     desenharSombra(g, p.x, p.y, spr.w * 0.33, spr.h * 0.11, 0.35);
 
     g.save();
@@ -2215,6 +2383,10 @@ function montarSelecaoHerois() {
             <div class="heroi-desc">${bloqueado && h.segredo ? 'Um herói ainda por merecer.' : h.desc}</div>
             <div class="heroi-detalhe">${h.detalhe}</div>
             <div class="heroi-arma">Arma inicial: <b>${ARMAS[h.arma].nome}</b></div>
+            ${PODERES[h.id] && !(bloqueado && h.segredo) ? `<div class="heroi-poder">
+                <div class="poder-titulo">${PODERES[h.id].icone} ${PODERES[h.id].nome}</div>
+                <div class="poder-desc">${PODERES[h.id].desc}</div>
+            </div>` : ''}
             ${bloqueado ? (h.segredo
                 ? `<div class="heroi-preco segredo">🔒 ${h.segredo}</div>`
                 : `<div class="heroi-preco">Desbloquear por ${h.preco} 🪙</div>`) : ''}
@@ -2318,10 +2490,16 @@ function gerarOpcoes(qtd) {
     const p = Game.jogador;
     const opcoes = [];
 
+    /** Já tenho a forma evoluída dessa arma na mochila? */
+    const jaEvoluida = id => {
+        const def = ARMAS[id];
+        return !!(def && def.evolucao && p.armas.some(a => a.id === def.evolucao.arma));
+    };
+
     // evoluções têm prioridade
     for (const arma of p.armas) {
         const def = ARMAS[arma.id];
-        if (def.evolucao && arma.nivel >= def.max) {
+        if (def.evolucao && arma.nivel >= def.max && !jaEvoluida(arma.id)) {
             const pas = def.evolucao.passivo;
             if ((p.passivos[pas] || 0) >= 1) {        // basta ter o item, em qualquer nível
                 const evo = ARMAS[def.evolucao.arma];
@@ -2358,7 +2536,8 @@ function gerarOpcoes(qtd) {
     if (p.armas.length < 6) {
         for (const id in ARMAS) {
             const def = ARMAS[id];
-            if (def.oculta || p.armas.find(a => a.id === id)) continue;
+            // nem a arma repetida, nem a arma cuja evolução você já carrega
+            if (def.oculta || p.armas.find(a => a.id === id) || jaEvoluida(id)) continue;
             pool.push({
                 tipo: 'novaArma', id, titulo: def.nome, icone: def.icone,
                 sub: 'NOVA ARMA', desc: def.desc, dica: dicaDaArma(id)
@@ -2412,7 +2591,7 @@ function abrirTelaNivel() {
             ${o.dica ? `<div class="nivel-combina${o.dica.tem ? ' pronto' : ''}">
                 <span class="combina-rotulo">${o.dica.tem ? '✓ combina com' : 'combina com'}</span>
                 <span class="combina-item">${o.dica.texto}</span>
-                <span class="combina-vira">vira ${o.dica.evo}</span>
+                <span class="combina-vira">${o.dica.evo}</span>
             </div>` : ''}
         `;
         b.addEventListener('click', () => {

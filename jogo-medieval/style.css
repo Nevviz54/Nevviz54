@@ -629,6 +629,7 @@ html, body {
 
 .combina-item { color: #bfe0f5; font-weight: 700; }
 .combina-vira { color: var(--texto-fraco); font-style: italic; }
+.combina-vira::before { content: 'vira '; }
 
 .nivel-combina.pronto { border-top-color: var(--ouro); }
 .nivel-combina.pronto .combina-rotulo { color: var(--verde); }
@@ -847,6 +848,62 @@ html, body {
 .ajuda-lista b { color: var(--ouro-claro); }
 
 /* ========================= celular ========================= */
+/* Em tela estreita as cartas viram linhas: ícone à esquerda, texto à
+   direita. Assim as três cartas e o botão de trocar cabem sem rolagem. */
+@media (max-width: 680px), (max-height: 680px) {
+    .painel-nivel { padding: 12px 10px; }
+    .painel-nivel .titulo-secao { font-size: 20px; margin-bottom: 2px; }
+    .painel-nivel .ajuda-texto { margin: 2px 0 6px; font-size: 11.5px; }
+
+    .grade-nivel {
+        grid-template-columns: 1fr;
+        gap: 7px;
+        margin-top: 6px;
+    }
+
+    .card-nivel {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-areas:
+            "ico sub"
+            "ico nome"
+            "ico desc"
+            "comb comb";
+        column-gap: 11px;
+        align-items: center;
+        text-align: left;
+        padding: 8px 11px;
+        border-radius: 10px;
+    }
+
+    .card-nivel:hover { transform: none; }
+
+    .nivel-icone { grid-area: ico; font-size: 28px; align-self: center; }
+    .nivel-sub { grid-area: sub; margin-top: 0; font-size: 9.5px; }
+    .nivel-nome { grid-area: nome; margin: 0; font-size: 15px; }
+    .nivel-desc { grid-area: desc; font-size: 11.5px; line-height: 1.35; }
+
+    /* a linha "combina com" encolhe para uma só linha */
+    .nivel-combina {
+        grid-area: comb;
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 5px;
+        margin-top: 6px;
+        padding-top: 5px;
+        font-size: 10.5px;
+    }
+
+    .nivel-combina .combina-rotulo { display: none; }
+    .nivel-combina::before { content: '+'; color: var(--texto-fraco); font-weight: 700; }
+    .nivel-combina.pronto::before { content: '✓'; color: var(--verde); }
+    .combina-vira::before { content: '→ '; }
+    .combina-vira { font-style: normal; }
+
+    .btn-reroll { margin-top: 8px; padding: 6px 12px; font-size: 12px; }
+}
+
 @media (max-width: 640px) {
     .painel { padding: 16px 14px; }
     .hud-caixa { font-size: 14px; padding: 4px 9px; }
@@ -857,3 +914,28 @@ html, body {
     #dica { font-size: 14px; padding: 10px 14px; }
 }
 #tela:focus { outline: none; }
+
+/* poder do herói na tela de escolha */
+.heroi-poder {
+    margin-top: 8px;
+    padding: 7px 9px;
+    border: 1px solid var(--borda);
+    border-left: 3px solid var(--ouro);
+    border-radius: 7px;
+    background: rgba(0, 0, 0, .25);
+    text-align: left;
+}
+
+.poder-titulo {
+    font-family: Cinzel, Georgia, serif;
+    font-size: 12.5px;
+    color: var(--ouro-claro);
+    letter-spacing: .5px;
+}
+
+.poder-desc {
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--texto-fraco);
+    margin-top: 2px;
+}

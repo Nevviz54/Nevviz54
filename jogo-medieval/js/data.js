@@ -73,6 +73,50 @@ const HEROIS = [
 ];
 
 /* =========================================================
+   PODERES DOS HERÓIS
+   Cada herói tem um poder que funciona sozinho: nada de botão
+   novo, porque o jogo é jogado com um dedo só.
+   ========================================================= */
+const PODERES = {
+    cavaleiro: {
+        nome: 'Muralha', icone: '🛡️',
+        desc: 'A cada 20s bloqueia um golpe sem tomar dano e empurra quem está perto.',
+        recarga: 20, raio: 170, empurrao: 520, dano: 40
+    },
+    arqueiro: {
+        nome: 'Tiro Certeiro', icone: '🎯',
+        desc: 'Quanto mais longe o alvo, mais forte o acerto (até +55%).',
+        perto: 150, longe: 620, bonus: 0.55
+    },
+    bruxa: {
+        nome: 'Eco Arcano', icone: '🔮',
+        desc: '1 em cada 5 ataques sai repetido, de graça.',
+        chance: 0.2
+    },
+    paladino: {
+        nome: 'Luz Guardiã', icone: '✨',
+        desc: 'Com pouca vida: cura, 2s invencível, explosão de luz e +35% de dano por 10s. 1x por minuto.',
+        limiar: 0.4, cura: 0.5, invuln: 2, recarga: 60,
+        raio: 230, dano: 220, bencao: 10, bonusBencao: 0.35
+    },
+    barbaro: {
+        nome: 'Fúria de Sangue', icone: '💢',
+        desc: 'Abaixo de 70% da vida o golpe fica mais pesado, até +60% à beira da morte.',
+        bonus: 0.6, comeca: 0.7
+    },
+    ladino: {
+        nome: 'Sombra', icone: '🌀',
+        desc: '20% de chance de desviar do golpe. Depois de desviar, o próximo acerto é crítico.',
+        chance: 0.2
+    },
+    valquiria: {
+        nome: 'Ira de Valhalla', icone: '⚡',
+        desc: 'A cada 100 abates, raios caem sobre a tela inteira.',
+        abates: 100, raios: 14, dano: 95
+    }
+};
+
+/* =========================================================
    ARMAS
    Cada arma tem no máximo 8 níveis.
    ========================================================= */
