@@ -1,5 +1,5 @@
 /* =========================================================
-   Reino Sombrio - estilo da interface
+   Recuse a Morte (Reino Sombrio) - estilo da interface
    ========================================================= */
 
 :root {
@@ -306,11 +306,21 @@ html, body {
 
 .titulo {
     font-family: Cinzel, Georgia, serif;
-    font-size: clamp(30px, 7vw, 54px);
-    margin: 4px 0 2px;
+    font-size: clamp(28px, 6.6vw, 52px);
+    margin: 4px 0 0;
     letter-spacing: 3px;
     color: var(--ouro);
     text-shadow: 0 0 22px rgba(224, 176, 74, .35), 0 4px 8px #000;
+}
+
+/* o nome antigo vira uma assinatura menor embaixo do título */
+.nome-antigo {
+    margin: 0 0 8px;
+    font-family: Cinzel, Georgia, serif;
+    font-size: clamp(11px, 2.2vw, 15px);
+    letter-spacing: 5px;
+    text-transform: uppercase;
+    color: var(--texto-fraco);
 }
 
 .subtitulo {
@@ -938,4 +948,28 @@ html, body {
     line-height: 1.45;
     color: var(--texto-fraco);
     margin-top: 2px;
+}
+
+/* Em telas pequenas o menu precisa caber sem rolar: os recordes e os
+   botões de som encolhem e se espalham em vez de empilhar. */
+@media (max-width: 640px), (max-height: 700px) {
+    .painel-menu { padding: 14px 12px; }
+    .painel-menu .titulo { font-size: clamp(26px, 8.5vw, 40px); }
+    .painel-menu .nome-antigo { letter-spacing: 4px; margin-bottom: 6px; }
+    .painel-menu .subtitulo { font-size: 12.5px; margin-bottom: 10px; }
+
+    .painel-menu .recordes { gap: 5px; margin: 8px 0; }
+    .painel-menu .recordes > div { min-width: 0; flex: 1 1 86px; padding: 4px 7px; }
+    .painel-menu .recordes span { font-size: 9.5px; }
+    .painel-menu .recordes b { font-size: 14px; }
+
+    .painel-menu .ouro-linha { margin: 6px 0; font-size: 14px; }
+    .painel-menu .botoes-menu { gap: 6px; margin-top: 10px; }
+    .painel-menu .btn { padding: 9px 14px; font-size: 15px; }
+    .painel-menu .btn-grande { font-size: 18px; padding: 11px 16px; }
+
+    .painel-menu .opcoes-audio { gap: 5px; margin-top: 9px; }
+    .painel-menu .opcoes-audio .btn { flex: 1 1 96px; font-size: 11px; padding: 6px 7px; letter-spacing: 0; }
+
+    .painel-menu .creditos { margin-top: 10px; font-size: 10px; }
 }

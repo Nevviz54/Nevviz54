@@ -1,4 +1,6 @@
-# ⚔️ Reino Sombrio
+# ⚔️ Recuse a Morte
+
+### Reino Sombrio
 
 Um jogo de sobrevivência contra hordas no estilo **Vampire Survivors / Brotato**, só que
 em versão **medieval**. Feito em HTML, CSS e JavaScript puro — sem nenhuma biblioteca,
