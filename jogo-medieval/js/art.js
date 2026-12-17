@@ -452,6 +452,68 @@ function montar(nome, mapa, paleta, escala) {
     return SPR[nome];
 }
 
+/* =========================================================
+   IMAGENS DO JOGADOR (opcional)
+   Se existir um PNG em imagens/<nome>.png, ele entra no lugar
+   do desenho feito por código. Se não existir, o jogo segue
+   com o desenho atual, sem erro nenhum.
+
+   Formato esperado:
+     heróis e monstros .... 48x48
+     chefes ............... 96x96
+     ícones ............... 32x32
+   PNG com fundo transparente, personagem virado para a DIREITA.
+   ========================================================= */
+const PASTA_IMAGENS = 'imagens/';
+
+/** Troca o sprite por uma imagem, mantendo o espelho e o flash. */
+function aplicarImagem(nome, img) {
+    const antigo = SPR[nome];
+    const larguraImg = img.naturalWidth || img.width;
+    const alturaImg = img.naturalHeight || img.height;
+    if (!larguraImg || !alturaImg) return;
+
+    // encaixa pela altura do desenho antigo: assim o monstro continua
+    // do mesmo tamanho na tela e a colisão segue valendo
+    const escala = antigo ? antigo.h / alturaImg : 1;
+    const base = novoCanvas(Math.round(larguraImg * escala), Math.round(alturaImg * escala));
+    const g = base.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    g.drawImage(img, 0, 0, base.width, base.height);
+    SPR[nome] = {
+        dir: base,
+        esq: espelhar(base),
+        flash: silhueta(base, '#ffffff'),
+        flashEsq: espelhar(silhueta(base, '#ffffff')),
+        w: base.width,
+        h: base.height,
+        propria: true          // veio de arquivo, não do código
+    };
+    return true;
+}
+
+/**
+ * Procura uma imagem para cada sprite. Chama `aoTerminar` quando
+ * tudo foi tentado - o jogo nunca fica esperando por um arquivo
+ * que não existe.
+ */
+function carregarImagens(aoTerminar) {
+    const nomes = Object.keys(SPR);
+    let faltam = nomes.length;
+    const achadas = [];
+    if (!faltam) { aoTerminar([]); return; }
+
+    for (const nome of nomes) {
+        const img = new Image();
+        img.onload = () => {
+            try { aplicarImagem(nome, img); achadas.push(nome); } catch (e) { /* ignora */ }
+            if (--faltam === 0) aoTerminar(achadas);
+        };
+        img.onerror = () => { if (--faltam === 0) aoTerminar(achadas); };
+        img.src = PASTA_IMAGENS + nome + '.png';
+    }
+}
+
 function prepararArte() {
     // heróis
     for (const k in PAL_HEROI) montar('heroi_' + k, MAPA_HEROI, PAL_HEROI[k], 3);

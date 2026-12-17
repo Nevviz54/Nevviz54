@@ -61,6 +61,25 @@ Você só se preocupa em **desviar** — as armas atiram sozinhas no inimigo mai
 | Lança Longa | Botas de Couro | **Gungnir** |
 | Sopro Gélido | Armadura | **Inverno Eterno** |
 
+## 🤝 Os pactos do Mordrek
+
+Perto dos minutos **3, 7 e 12** (sempre longe dos chefes) o Ceifador aparece e o jogo
+para. Ele oferece **dois pactos**, cada um com um ganho forte e um preço claro:
+
+| Pacto | Ganho | Preço |
+|---|---|---|
+| 🩸 Sangue por Poder | 40% a mais de dano | 25% da vida máxima |
+| ⏩ Pressa do Ceifador | Armas 25% mais rápidas | Monstros 15% mais velozes |
+| 💰 Ouro Maldito | Dobro de ouro | Hordas 40% maiores |
+| ⏫ Alma Adiantada | Uma arma sobe 4 níveis | Você não poderá recusar a morte |
+| 🪨 Pele de Pedra | 6 pontos de armadura | Anda 12% mais devagar |
+| 🕳️ Olho do Abismo | 50% a mais de área | Monstros com 20% mais vida |
+| 🍖 Banquete Profano | Cada abate devolve vida | Chefes 25% mais fortes |
+
+**Sempre dá para recusar** — e recusar cura 20% da sua vida máxima. Mas cuidado: cada
+pacto aceito deixa **Mordrek 15% mais forte** no Purgatório, e a tela mostra o quanto
+ele já cresceu.
+
 ## ⚰️ O Purgatório
 
 Quando você cai, a partida **não acaba na hora**. Uma porta se abre e você pode recusar

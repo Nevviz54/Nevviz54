@@ -44,6 +44,7 @@ const HEROIS = [
         vida: 120, velocidade: 170, armadura: 3, arma: 'aura',
         bonus: { danoMul: 1.05, regen: 0.6 },
         detalhe: '+3 armadura · regeneração',
+        dica: 'Fique perto dos inimigos',
         preco: 600
     },
     {
@@ -882,6 +883,87 @@ const CEIFADOR = {
 };
 
 const ARENA_RAIO = 520;
+
+/* =========================================================
+   OS PACTOS DO MORDREK
+   Três vezes por partida (perto dos minutos 3, 7 e 12, longe
+   dos chefes) o Ceifador aparece e oferece dois pactos. Todo
+   pacto tem um ganho forte e um preço claro, dá sempre para
+   recusar, e cada um aceito deixa Mordrek mais forte lá no
+   Purgatório.
+   ========================================================= */
+const PACTO_MINUTOS = [180, 420, 720];
+const PACTO_FORCA_MORDREK = 0.15;   // +15% de vida nele por pacto aceito
+const PACTO_CURA_RECUSA = 0.20;     // recusar devolve 20% da vida máxima
+
+const PACTOS = [
+    {
+        id: 'sangue', nome: 'Sangue por Poder', icone: '🩸',
+        ganho: '40% a mais de dano em tudo',
+        preco: '25% da sua vida máxima',
+        aplicar(p) {
+            p.danoMul *= 1.4;
+            p.vidaMax = Math.max(20, Math.round(p.vidaMax * 0.75));
+            p.vida = Math.min(p.vida, p.vidaMax);
+        }
+    },
+    {
+        id: 'pressa', nome: 'Pressa do Ceifador', icone: '⏩',
+        ganho: 'Armas recarregam 25% mais rápido',
+        preco: 'Os monstros ficam 15% mais velozes',
+        aplicar(p) {
+            p.recargaMul *= 0.75;
+            Game.mulVelInimigo *= 1.15;
+        }
+    },
+    {
+        id: 'ouro', nome: 'Ouro Maldito', icone: '💰',
+        ganho: 'O dobro de ouro na partida',
+        preco: 'As hordas vêm 40% maiores',
+        aplicar(p) {
+            p.ouroMul *= 2;
+            Game.mulHorda *= 1.4;
+        }
+    },
+    {
+        id: 'alma', nome: 'Alma Adiantada', icone: '⏫',
+        ganho: 'Uma das suas armas sobe 4 níveis agora',
+        preco: 'Você não poderá recusar a morte nesta partida',
+        aplicar(p) {
+            const candidatas = p.armas.filter(a => ARMAS[a.id] && a.nivel < ARMAS[a.id].max);
+            const alvo = candidatas.length ? pick(candidatas) : null;
+            if (alvo) alvo.nivel = Math.min(ARMAS[alvo.id].max, alvo.nivel + 4);
+            Game.purgatorioUsado = true;          // fecha a porta do Purgatório
+        }
+    },
+    {
+        id: 'pedra', nome: 'Pele de Pedra', icone: '🪨',
+        ganho: '6 pontos de armadura',
+        preco: 'Você anda 12% mais devagar',
+        aplicar(p) {
+            p.armadura += 6;
+            p.velocidade *= 0.88;
+        }
+    },
+    {
+        id: 'abismo', nome: 'Olho do Abismo', icone: '🕳️',
+        ganho: '50% a mais de área nas armas',
+        preco: 'Os monstros nascem com 20% mais vida',
+        aplicar(p) {
+            p.areaMul += 0.5;
+            Game.mulVidaInimigo *= 1.2;
+        }
+    },
+    {
+        id: 'banquete', nome: 'Banquete Profano', icone: '🍖',
+        ganho: 'Cada abate devolve um pouco de vida',
+        preco: 'Os chefes ficam 25% mais fortes',
+        aplicar(p) {
+            p.curaPorAbate += 0.6;
+            Game.mulVidaChefe *= 1.25;
+        }
+    }
+];
 
 /* =========================================================
    DIFICULDADES

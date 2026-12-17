@@ -137,6 +137,9 @@
                 <li><b>Evoluções:</b> arma no nível MÁX + o item que combina com ela, em <b>qualquer nível</b>,
                     = arma lendária. A própria carta mostra qual item combina com qual arma.</li>
                 <li><b>Chefes</b> aparecem aos 5, 10 e 15 minutos. Derrote o Rei Vampiro para vencer.</li>
+                <li><b>Pactos:</b> perto dos minutos 3, 7 e 12 o Mordrek aparece e oferece dois pactos.
+                    Todo pacto tem um ganho forte e um preço. Dá sempre para recusar, e recusar cura 20%
+                    da vida — mas cada pacto aceito deixa ele 15% mais forte no Purgatório.</li>
                 <li><b>Purgatório:</b> ao cair, você pode recusar a morte uma vez por partida e duelar com
                     <b>Mordrek, o Ceifador de Almas</b>, usando tudo o que tinha. Vencer leva sua alma a
                     <b>Valhalla</b>; perder, a <b>Helheim</b>.</li>
@@ -157,6 +160,20 @@
             <p class="ajuda-texto">Escolha uma recompensa</p>
             <div id="lista-nivel" class="grade-nivel"></div>
             <button id="btn-reroll" class="btn btn-pequeno btn-reroll escondido">🔄 Trocar as cartas</button>
+        </div>
+    </div>
+
+    <!-- ===================== PACTO DO MORDREK ===================== -->
+    <div id="tela-pacto" class="tela-ui escondido">
+        <div class="painel painel-pacto">
+            <canvas id="retrato-mordrek" width="96" height="108" class="retrato"></canvas>
+            <h2 class="titulo-secao ceifador">MORDREK OFERECE UM PACTO</h2>
+            <p class="pacto-vez" id="pacto-vez">1º encontro de 3</p>
+            <p class="pacto-forca" id="pacto-forca"></p>
+
+            <div id="lista-pactos" class="lista-pactos"></div>
+
+            <button id="btn-recusar" class="btn btn-recusar">✋ Recusar</button>
         </div>
     </div>
 

@@ -21,6 +21,8 @@ const Game = {
     proximoMinuto: 1,
     purgatorio: false, purgatorioUsado: false, animacao: null, ouroJaSalvo: 0,
     infinito: false, armaAtual: null, danoPorArma: {}, danoTotal: 0, causaMorte: '',
+    pactosAceitos: 0, pactosOferecidos: 0, pactosUsados: [], pactoAtual: null,
+    mulVelInimigo: 1, mulVidaInimigo: 1, mulVidaChefe: 1, mulHorda: 1,
     proximoChefe: 0,
     chefeAtivo: null,
     timerSpawn: 0, timerHorda: 0,
@@ -39,6 +41,11 @@ const Game = {
 function iniciar() {
     Save.load();
     prepararArte();
+    // se o jogador tiver colocado PNGs em imagens/, eles entram no
+    // lugar dos desenhos feitos por código (e o jogo nem espera por isso)
+    carregarImagens(nomes => {
+        if (nomes.length) console.log('Imagens próprias carregadas:', nomes.join(', '));
+    });
 
     Game.canvas = document.getElementById('tela');
     Game.ctx = Game.canvas.getContext('2d');
@@ -187,6 +194,8 @@ function iniciarPartida(heroiId, dificuldade) {
     Game.purgatorioUsado = false;
     Game.infinito = false;
     document.getElementById('caixa-tempo').classList.remove('infinito');
+    Game.pactosAceitos = 0; Game.pactosOferecidos = 0; Game.pactosUsados = []; Game.pactoAtual = null;
+    Game.mulVelInimigo = 1; Game.mulVidaInimigo = 1; Game.mulVidaChefe = 1; Game.mulHorda = 1;
     Game.danoPorArma = {};
     Game.danoTotal = 0;
     Game.causaMorte = '';
@@ -215,7 +224,7 @@ function iniciarPartida(heroiId, dificuldade) {
         nivel: 1, xp: 0, xpProx: 10,
         armas: [], passivos: {},
         invuln: 0, vidas: b.vidas, rerolagens: b.rerolagens, morto: false,
-        recargaPoder: 0, contagemPoder: 0, proximoCritico: false, bencao: 0
+        recargaPoder: 0, contagemPoder: 0, proximoCritico: false, bencao: 0, curaPorAbate: 0
     };
     darArma(heroi.arma);
 
@@ -326,6 +335,7 @@ function atualizar(dt) {
         limitarNaArena();
     } else {
         marcosDoTempo();
+        verificarPacto();
         atualizarSpawn(dt);
         atualizarChefes();
     }
@@ -602,7 +612,7 @@ function atualizarSpawn(dt) {
 }
 
 function lancarHorda() {
-    const qtd = Math.floor(12 + Game.tempo / 60 * 5);
+    const qtd = Math.floor((12 + Game.tempo / 60 * 5) * Game.mulHorda);
     const tipo = sortearTipo();
     const angBase = rand(0, TAU);
     const raio = Math.max(meiaLargura(), meiaAltura()) + 110;
@@ -627,9 +637,9 @@ function criarInimigo(tipoId, x, y, op) {
         x, y, vx: 0, vy: 0,
         escala: def.escala * (elite ? 1.35 : 1),
         r: def.r * (elite ? 1.35 : 1),
-        vidaMax: def.vida * vidaMul,
-        vida: def.vida * vidaMul,
-        vel: def.vel * rand(0.92, 1.08),
+        vidaMax: def.vida * vidaMul * Game.mulVidaInimigo,
+        vida: def.vida * vidaMul * Game.mulVidaInimigo,
+        vel: def.vel * rand(0.92, 1.08) * Game.mulVelInimigo,
         dano: def.dano * multiplicadorDano(),
         xp: def.xp * (elite ? 8 : 1),
         ouro: def.ouro * (elite ? 10 : 1),
@@ -674,8 +684,8 @@ function invocarChefe(def) {
         x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d,
         vx: 0, vy: 0,
         escala: def.escala, r: def.r,
-        vidaMax: def.vida * mul * DIFICULDADES[Game.dificuldade].vidaMul,
-        vida: def.vida * mul * DIFICULDADES[Game.dificuldade].vidaMul,
+        vidaMax: def.vida * mul * DIFICULDADES[Game.dificuldade].vidaMul * Game.mulVidaChefe,
+        vida: def.vida * mul * DIFICULDADES[Game.dificuldade].vidaMul * Game.mulVidaChefe,
         vel: def.vel,
         dano: def.dano * multiplicadorDano(),
         xp: def.xp, ouro: def.ouro,
@@ -733,6 +743,120 @@ function ataqueDeChefe(e, dt) {
 }
 
 /* =========================================================
+   OS PACTOS DO MORDREK
+   ========================================================= */
+
+/** Quanto Mordrek ficou mais forte por causa dos pactos aceitos. */
+function forcaDoMordrek() {
+    return 1 + Game.pactosAceitos * PACTO_FORCA_MORDREK;
+}
+
+/** Chegou a hora de o Ceifador aparecer? */
+function verificarPacto() {
+    if (Game.pactosOferecidos >= PACTO_MINUTOS.length) return;
+    if (Game.chefeAtivo || Game.filaNivel > 0) return;      // nunca por cima de um chefe
+    if (Game.tempo < PACTO_MINUTOS[Game.pactosOferecidos]) return;
+    abrirTelaPacto();
+}
+
+/** Sorteia dois pactos ainda não usados nesta partida. */
+function sortearPactos() {
+    const livres = PACTOS.filter(x => !Game.pactosUsados.includes(x.id));
+    const fonte = livres.length >= 2 ? livres : PACTOS;
+    return shuffled(fonte).slice(0, 2);
+}
+
+function abrirTelaPacto() {
+    Game.pactosOferecidos++;
+    Game.estado = 'pacto';
+    esconderDica();
+
+    const opcoes = sortearPactos();
+    Game.pactoAtual = opcoes;
+
+    document.getElementById('pacto-vez').textContent =
+        Game.pactosOferecidos + 'º encontro de ' + PACTO_MINUTOS.length;
+    document.getElementById('pacto-forca').textContent =
+        Game.pactosAceitos === 0
+            ? 'Cada pacto aceito deixa Mordrek 15% mais forte no Purgatório.'
+            : 'Mordrek já está +' + Math.round(Game.pactosAceitos * PACTO_FORCA_MORDREK * 100) +
+              '% mais forte no Purgatório (' + Game.pactosAceitos +
+              (Game.pactosAceitos === 1 ? ' pacto aceito' : ' pactos aceitos') + ').';
+
+    const cura = Math.round(Game.jogador.vidaMax * PACTO_CURA_RECUSA);
+    document.getElementById('btn-recusar').textContent = '✋ Recusar — cura ' + cura + ' de vida';
+
+    const cx = document.getElementById('lista-pactos');
+    cx.innerHTML = '';
+    for (const pacto of opcoes) {
+        const b = document.createElement('button');
+        b.className = 'card-pacto';
+        b.innerHTML = `
+            <div class="pacto-icone">${pacto.icone}</div>
+            <div class="pacto-corpo">
+                <div class="pacto-nome">${pacto.nome}</div>
+                <div class="pacto-ganho">+ ${pacto.ganho}</div>
+                <div class="pacto-preco">− ${pacto.preco}</div>
+            </div>
+        `;
+        b.addEventListener('click', () => aceitarPacto(pacto));
+        cx.appendChild(b);
+    }
+
+    desenharRetratoMordrek();
+    mostrarTela('tela-pacto');
+    Som.iniciar();
+    Som.efeito('chefe');
+}
+
+/** Mostra o Ceifador na tela do pacto, usando o mesmo sprite do jogo. */
+function desenharRetratoMordrek() {
+    const tela = document.getElementById('retrato-mordrek');
+    if (!tela) return;
+    const g = tela.getContext('2d');
+    const spr = SPR.chefe_ceifador;
+    g.clearRect(0, 0, tela.width, tela.height);
+    if (!spr) return;
+    g.imageSmoothingEnabled = false;
+    const esc = Math.min(tela.width / spr.w, tela.height / spr.h);
+    const w = spr.w * esc, h = spr.h * esc;
+    desenharBrilho(g, tela.width / 2, tela.height / 2, tela.width * 0.55, 'rgba(138,255,208,0.35)', 0.8);
+    g.drawImage(spr.dir, (tela.width - w) / 2, (tela.height - h) / 2, w, h);
+}
+
+function aceitarPacto(pacto) {
+    const p = Game.jogador;
+    Som.efeito('compra');
+    pacto.aplicar(p);
+    Game.pactosUsados.push(pacto.id);
+    Game.pactosAceitos++;
+    Game.hudSujo = true;
+    fecharTelaPacto();
+    mostrarAviso('PACTO SELADO: ' + pacto.nome, 2.4);
+    criarEfeito({ tipo: 'aneis', x: p.x, y: p.y, raio: 180, vida: 0.6, cor: '#8affd0' });
+    Game.tremor = Math.max(Game.tremor, 8);
+}
+
+function recusarPacto() {
+    const p = Game.jogador;
+    const cura = p.vidaMax * PACTO_CURA_RECUSA;
+    curarJogador(cura);
+    Som.efeito('cura');
+    fecharTelaPacto();
+    mostrarAviso('Você recusou. +' + Math.round(cura) + ' de vida', 2);
+    criarTexto(p.x, p.y - 36, '+' + Math.round(cura), '#7fff8a', 19);
+}
+
+function fecharTelaPacto() {
+    Game.pactoAtual = null;
+    mostrarTela(null);
+    Game.estado = 'jogando';
+    Game.ultimoQuadro = performance.now();
+    // se um nível ficou esperando enquanto o Ceifador falava, abre agora
+    if (Game.filaNivel > 0) abrirTelaNivel();
+}
+
+/* =========================================================
    O PURGATÓRIO
    Segunda chance: o herói recusa a morte e enfrenta Mordrek
    com exatamente as armas e os atributos que tinha ao cair.
@@ -767,8 +891,8 @@ function entrarNoPurgatorio() {
         nome: CEIFADOR.nome, sprite: CEIFADOR.sprite,
         x: 0, y: -210, vx: 0, vy: 0,
         escala: CEIFADOR.escala, r: CEIFADOR.r,
-        vidaMax: CEIFADOR.vida(p.nivel) * DIFICULDADES[Game.dificuldade].vidaMul,
-        vida: CEIFADOR.vida(p.nivel) * DIFICULDADES[Game.dificuldade].vidaMul,
+        vidaMax: CEIFADOR.vida(p.nivel) * DIFICULDADES[Game.dificuldade].vidaMul * forcaDoMordrek(),
+        vida: CEIFADOR.vida(p.nivel) * DIFICULDADES[Game.dificuldade].vidaMul * forcaDoMordrek(),
         vel: CEIFADOR.vel,
         dano: CEIFADOR.dano * (1 + Game.tempo / 60 * 0.06),
         xp: 0, ouro: 0,
@@ -1318,6 +1442,7 @@ function matarInimigo(e) {
     e.morto = true;
     Game.abates++;
     poderConta(e);
+    if (Game.jogador.curaPorAbate > 0) curarJogador(Game.jogador.curaPorAbate);
     criarParticulas(e.x, e.y, e.chefe ? 26 : (e.elite ? 14 : 6), e.chefe ? '#ff5a5a' : '#c0393b', e.chefe ? 220 : 130);
     Som.efeito('morte');
 
@@ -2273,6 +2398,7 @@ function configurarMenus() {
     clique('btn-reiniciar-vitoria', () => iniciarPartida(Game.ultimoHeroi, Game.dificuldade));
     clique('btn-purgatorio', () => entrarNoPurgatorio());
     clique('btn-reroll', () => rerolarCartas());
+    clique('btn-recusar', () => recusarPacto());
     clique('btn-infinito', () => continuarInfinito());
     clique('btn-menu-valhalla', () => voltarAoMenu());
     clique('btn-reiniciar-valhalla', () => iniciarPartida(Game.ultimoHeroi, Game.dificuldade));
@@ -2383,6 +2509,7 @@ function montarSelecaoHerois() {
             <div class="heroi-desc">${bloqueado && h.segredo ? 'Um herói ainda por merecer.' : h.desc}</div>
             <div class="heroi-detalhe">${h.detalhe}</div>
             <div class="heroi-arma">Arma inicial: <b>${ARMAS[h.arma].nome}</b></div>
+            ${h.dica && !(bloqueado && h.segredo) ? `<div class="heroi-dica">💡 ${h.dica}</div>` : ''}
             ${PODERES[h.id] && !(bloqueado && h.segredo) ? `<div class="heroi-poder">
                 <div class="poder-titulo">${PODERES[h.id].icone} ${PODERES[h.id].nome}</div>
                 <div class="poder-desc">${PODERES[h.id].desc}</div>

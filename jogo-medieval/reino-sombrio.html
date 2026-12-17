@@ -984,6 +984,109 @@ html, body {
     .painel-menu .creditos { margin-top: 10px; font-size: 10px; }
 }
 
+/* dica de como jogar com aquele herói */
+.heroi-dica {
+    margin-top: 6px;
+    font-size: 11.5px;
+    color: #8fd0a0;
+    font-weight: 700;
+}
+
+/* ===================== pacto do Mordrek ===================== */
+.painel-pacto {
+    width: min(540px, 96vw);
+    border-color: #4a3a6b;
+    background: linear-gradient(180deg, #1b1430, #0d0a18);
+    box-shadow: 0 18px 60px rgba(0, 0, 0, .8), inset 0 0 60px rgba(138, 255, 208, .07);
+}
+
+.retrato {
+    display: block;
+    margin: 0 auto 2px;
+    image-rendering: pixelated;
+}
+
+.titulo-secao.ceifador {
+    color: #8affd0;
+    text-shadow: 0 0 18px rgba(138, 255, 208, .4);
+    font-size: clamp(16px, 3.4vw, 24px);
+    margin-bottom: 2px;
+}
+
+.pacto-vez {
+    margin: 0;
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--texto-fraco);
+}
+
+.pacto-forca {
+    margin: 6px 0 10px;
+    font-size: 12px;
+    color: #c9a8ff;
+    line-height: 1.45;
+}
+
+.lista-pactos {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.card-pacto {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    text-align: left;
+    padding: 10px 12px;
+    border: 2px solid var(--borda);
+    border-radius: 11px;
+    background: rgba(0, 0, 0, .3);
+    color: var(--texto);
+    font-family: inherit;
+    cursor: pointer;
+    transition: border-color .15s, transform .08s;
+}
+
+.card-pacto:hover { border-color: #8affd0; }
+.card-pacto:active { transform: scale(.99); }
+
+.pacto-icone { font-size: 28px; flex: none; }
+.pacto-corpo { flex: 1; min-width: 0; }
+
+.pacto-nome {
+    font-family: Cinzel, Georgia, serif;
+    font-size: 15px;
+    color: #c8ffe8;
+    margin-bottom: 3px;
+}
+
+.pacto-ganho { font-size: 12px; color: #8fd0a0; line-height: 1.35; }
+.pacto-preco { font-size: 12px; color: #e0756b; line-height: 1.35; }
+
+.btn-recusar {
+    width: 100%;
+    margin-top: 10px;
+    font-size: 13px;
+    padding: 9px 12px;
+    border-color: #3a4a5a;
+    color: #bfe0f5;
+}
+
+@media (max-width: 640px), (max-height: 700px) {
+    .painel-pacto { padding: 10px 11px; }
+    .retrato { width: 68px; height: 76px; }
+    .titulo-secao.ceifador { font-size: 16px; letter-spacing: 1px; }
+    .pacto-vez { font-size: 10px; }
+    .pacto-forca { font-size: 11px; margin: 5px 0 8px; }
+    .card-pacto { padding: 8px 10px; gap: 9px; }
+    .pacto-icone { font-size: 24px; }
+    .pacto-nome { font-size: 14px; }
+    .pacto-ganho, .pacto-preco { font-size: 11px; }
+    .btn-recusar { font-size: 12px; padding: 8px 10px; margin-top: 8px; }
+}
+
 </style>
 </head>
 <body>
@@ -1110,6 +1213,9 @@ html, body {
                 <li><b>Evoluções:</b> arma no nível MÁX + o item que combina com ela, em <b>qualquer nível</b>,
                     = arma lendária. A própria carta mostra qual item combina com qual arma.</li>
                 <li><b>Chefes</b> aparecem aos 5, 10 e 15 minutos. Derrote o Rei Vampiro para vencer.</li>
+                <li><b>Pactos:</b> perto dos minutos 3, 7 e 12 o Mordrek aparece e oferece dois pactos.
+                    Todo pacto tem um ganho forte e um preço. Dá sempre para recusar, e recusar cura 20%
+                    da vida — mas cada pacto aceito deixa ele 15% mais forte no Purgatório.</li>
                 <li><b>Purgatório:</b> ao cair, você pode recusar a morte uma vez por partida e duelar com
                     <b>Mordrek, o Ceifador de Almas</b>, usando tudo o que tinha. Vencer leva sua alma a
                     <b>Valhalla</b>; perder, a <b>Helheim</b>.</li>
@@ -1130,6 +1236,20 @@ html, body {
             <p class="ajuda-texto">Escolha uma recompensa</p>
             <div id="lista-nivel" class="grade-nivel"></div>
             <button id="btn-reroll" class="btn btn-pequeno btn-reroll escondido">🔄 Trocar as cartas</button>
+        </div>
+    </div>
+
+    <!-- ===================== PACTO DO MORDREK ===================== -->
+    <div id="tela-pacto" class="tela-ui escondido">
+        <div class="painel painel-pacto">
+            <canvas id="retrato-mordrek" width="96" height="108" class="retrato"></canvas>
+            <h2 class="titulo-secao ceifador">MORDREK OFERECE UM PACTO</h2>
+            <p class="pacto-vez" id="pacto-vez">1º encontro de 3</p>
+            <p class="pacto-forca" id="pacto-forca"></p>
+
+            <div id="lista-pactos" class="lista-pactos"></div>
+
+            <button id="btn-recusar" class="btn btn-recusar">✋ Recusar</button>
         </div>
     </div>
 
@@ -2016,6 +2136,68 @@ function montar(nome, mapa, paleta, escala) {
     return SPR[nome];
 }
 
+/* =========================================================
+   IMAGENS DO JOGADOR (opcional)
+   Se existir um PNG em imagens/<nome>.png, ele entra no lugar
+   do desenho feito por código. Se não existir, o jogo segue
+   com o desenho atual, sem erro nenhum.
+
+   Formato esperado:
+     heróis e monstros .... 48x48
+     chefes ............... 96x96
+     ícones ............... 32x32
+   PNG com fundo transparente, personagem virado para a DIREITA.
+   ========================================================= */
+const PASTA_IMAGENS = 'imagens/';
+
+/** Troca o sprite por uma imagem, mantendo o espelho e o flash. */
+function aplicarImagem(nome, img) {
+    const antigo = SPR[nome];
+    const larguraImg = img.naturalWidth || img.width;
+    const alturaImg = img.naturalHeight || img.height;
+    if (!larguraImg || !alturaImg) return;
+
+    // encaixa pela altura do desenho antigo: assim o monstro continua
+    // do mesmo tamanho na tela e a colisão segue valendo
+    const escala = antigo ? antigo.h / alturaImg : 1;
+    const base = novoCanvas(Math.round(larguraImg * escala), Math.round(alturaImg * escala));
+    const g = base.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    g.drawImage(img, 0, 0, base.width, base.height);
+    SPR[nome] = {
+        dir: base,
+        esq: espelhar(base),
+        flash: silhueta(base, '#ffffff'),
+        flashEsq: espelhar(silhueta(base, '#ffffff')),
+        w: base.width,
+        h: base.height,
+        propria: true          // veio de arquivo, não do código
+    };
+    return true;
+}
+
+/**
+ * Procura uma imagem para cada sprite. Chama `aoTerminar` quando
+ * tudo foi tentado - o jogo nunca fica esperando por um arquivo
+ * que não existe.
+ */
+function carregarImagens(aoTerminar) {
+    const nomes = Object.keys(SPR);
+    let faltam = nomes.length;
+    const achadas = [];
+    if (!faltam) { aoTerminar([]); return; }
+
+    for (const nome of nomes) {
+        const img = new Image();
+        img.onload = () => {
+            try { aplicarImagem(nome, img); achadas.push(nome); } catch (e) { /* ignora */ }
+            if (--faltam === 0) aoTerminar(achadas);
+        };
+        img.onerror = () => { if (--faltam === 0) aoTerminar(achadas); };
+        img.src = PASTA_IMAGENS + nome + '.png';
+    }
+}
+
 function prepararArte() {
     // heróis
     for (const k in PAL_HEROI) montar('heroi_' + k, MAPA_HEROI, PAL_HEROI[k], 3);
@@ -2212,6 +2394,7 @@ const HEROIS = [
         vida: 120, velocidade: 170, armadura: 3, arma: 'aura',
         bonus: { danoMul: 1.05, regen: 0.6 },
         detalhe: '+3 armadura · regeneração',
+        dica: 'Fique perto dos inimigos',
         preco: 600
     },
     {
@@ -3052,6 +3235,87 @@ const CEIFADOR = {
 const ARENA_RAIO = 520;
 
 /* =========================================================
+   OS PACTOS DO MORDREK
+   Três vezes por partida (perto dos minutos 3, 7 e 12, longe
+   dos chefes) o Ceifador aparece e oferece dois pactos. Todo
+   pacto tem um ganho forte e um preço claro, dá sempre para
+   recusar, e cada um aceito deixa Mordrek mais forte lá no
+   Purgatório.
+   ========================================================= */
+const PACTO_MINUTOS = [180, 420, 720];
+const PACTO_FORCA_MORDREK = 0.15;   // +15% de vida nele por pacto aceito
+const PACTO_CURA_RECUSA = 0.20;     // recusar devolve 20% da vida máxima
+
+const PACTOS = [
+    {
+        id: 'sangue', nome: 'Sangue por Poder', icone: '🩸',
+        ganho: '40% a mais de dano em tudo',
+        preco: '25% da sua vida máxima',
+        aplicar(p) {
+            p.danoMul *= 1.4;
+            p.vidaMax = Math.max(20, Math.round(p.vidaMax * 0.75));
+            p.vida = Math.min(p.vida, p.vidaMax);
+        }
+    },
+    {
+        id: 'pressa', nome: 'Pressa do Ceifador', icone: '⏩',
+        ganho: 'Armas recarregam 25% mais rápido',
+        preco: 'Os monstros ficam 15% mais velozes',
+        aplicar(p) {
+            p.recargaMul *= 0.75;
+            Game.mulVelInimigo *= 1.15;
+        }
+    },
+    {
+        id: 'ouro', nome: 'Ouro Maldito', icone: '💰',
+        ganho: 'O dobro de ouro na partida',
+        preco: 'As hordas vêm 40% maiores',
+        aplicar(p) {
+            p.ouroMul *= 2;
+            Game.mulHorda *= 1.4;
+        }
+    },
+    {
+        id: 'alma', nome: 'Alma Adiantada', icone: '⏫',
+        ganho: 'Uma das suas armas sobe 4 níveis agora',
+        preco: 'Você não poderá recusar a morte nesta partida',
+        aplicar(p) {
+            const candidatas = p.armas.filter(a => ARMAS[a.id] && a.nivel < ARMAS[a.id].max);
+            const alvo = candidatas.length ? pick(candidatas) : null;
+            if (alvo) alvo.nivel = Math.min(ARMAS[alvo.id].max, alvo.nivel + 4);
+            Game.purgatorioUsado = true;          // fecha a porta do Purgatório
+        }
+    },
+    {
+        id: 'pedra', nome: 'Pele de Pedra', icone: '🪨',
+        ganho: '6 pontos de armadura',
+        preco: 'Você anda 12% mais devagar',
+        aplicar(p) {
+            p.armadura += 6;
+            p.velocidade *= 0.88;
+        }
+    },
+    {
+        id: 'abismo', nome: 'Olho do Abismo', icone: '🕳️',
+        ganho: '50% a mais de área nas armas',
+        preco: 'Os monstros nascem com 20% mais vida',
+        aplicar(p) {
+            p.areaMul += 0.5;
+            Game.mulVidaInimigo *= 1.2;
+        }
+    },
+    {
+        id: 'banquete', nome: 'Banquete Profano', icone: '🍖',
+        ganho: 'Cada abate devolve um pouco de vida',
+        preco: 'Os chefes ficam 25% mais fortes',
+        aplicar(p) {
+            p.curaPorAbate += 0.6;
+            Game.mulVidaChefe *= 1.25;
+        }
+    }
+];
+
+/* =========================================================
    DIFICULDADES
    ========================================================= */
 const DIFICULDADES = {
@@ -3116,6 +3380,8 @@ const Game = {
     proximoMinuto: 1,
     purgatorio: false, purgatorioUsado: false, animacao: null, ouroJaSalvo: 0,
     infinito: false, armaAtual: null, danoPorArma: {}, danoTotal: 0, causaMorte: '',
+    pactosAceitos: 0, pactosOferecidos: 0, pactosUsados: [], pactoAtual: null,
+    mulVelInimigo: 1, mulVidaInimigo: 1, mulVidaChefe: 1, mulHorda: 1,
     proximoChefe: 0,
     chefeAtivo: null,
     timerSpawn: 0, timerHorda: 0,
@@ -3134,6 +3400,11 @@ const Game = {
 function iniciar() {
     Save.load();
     prepararArte();
+    // se o jogador tiver colocado PNGs em imagens/, eles entram no
+    // lugar dos desenhos feitos por código (e o jogo nem espera por isso)
+    carregarImagens(nomes => {
+        if (nomes.length) console.log('Imagens próprias carregadas:', nomes.join(', '));
+    });
 
     Game.canvas = document.getElementById('tela');
     Game.ctx = Game.canvas.getContext('2d');
@@ -3282,6 +3553,8 @@ function iniciarPartida(heroiId, dificuldade) {
     Game.purgatorioUsado = false;
     Game.infinito = false;
     document.getElementById('caixa-tempo').classList.remove('infinito');
+    Game.pactosAceitos = 0; Game.pactosOferecidos = 0; Game.pactosUsados = []; Game.pactoAtual = null;
+    Game.mulVelInimigo = 1; Game.mulVidaInimigo = 1; Game.mulVidaChefe = 1; Game.mulHorda = 1;
     Game.danoPorArma = {};
     Game.danoTotal = 0;
     Game.causaMorte = '';
@@ -3310,7 +3583,7 @@ function iniciarPartida(heroiId, dificuldade) {
         nivel: 1, xp: 0, xpProx: 10,
         armas: [], passivos: {},
         invuln: 0, vidas: b.vidas, rerolagens: b.rerolagens, morto: false,
-        recargaPoder: 0, contagemPoder: 0, proximoCritico: false, bencao: 0
+        recargaPoder: 0, contagemPoder: 0, proximoCritico: false, bencao: 0, curaPorAbate: 0
     };
     darArma(heroi.arma);
 
@@ -3421,6 +3694,7 @@ function atualizar(dt) {
         limitarNaArena();
     } else {
         marcosDoTempo();
+        verificarPacto();
         atualizarSpawn(dt);
         atualizarChefes();
     }
@@ -3697,7 +3971,7 @@ function atualizarSpawn(dt) {
 }
 
 function lancarHorda() {
-    const qtd = Math.floor(12 + Game.tempo / 60 * 5);
+    const qtd = Math.floor((12 + Game.tempo / 60 * 5) * Game.mulHorda);
     const tipo = sortearTipo();
     const angBase = rand(0, TAU);
     const raio = Math.max(meiaLargura(), meiaAltura()) + 110;
@@ -3722,9 +3996,9 @@ function criarInimigo(tipoId, x, y, op) {
         x, y, vx: 0, vy: 0,
         escala: def.escala * (elite ? 1.35 : 1),
         r: def.r * (elite ? 1.35 : 1),
-        vidaMax: def.vida * vidaMul,
-        vida: def.vida * vidaMul,
-        vel: def.vel * rand(0.92, 1.08),
+        vidaMax: def.vida * vidaMul * Game.mulVidaInimigo,
+        vida: def.vida * vidaMul * Game.mulVidaInimigo,
+        vel: def.vel * rand(0.92, 1.08) * Game.mulVelInimigo,
         dano: def.dano * multiplicadorDano(),
         xp: def.xp * (elite ? 8 : 1),
         ouro: def.ouro * (elite ? 10 : 1),
@@ -3769,8 +4043,8 @@ function invocarChefe(def) {
         x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d,
         vx: 0, vy: 0,
         escala: def.escala, r: def.r,
-        vidaMax: def.vida * mul * DIFICULDADES[Game.dificuldade].vidaMul,
-        vida: def.vida * mul * DIFICULDADES[Game.dificuldade].vidaMul,
+        vidaMax: def.vida * mul * DIFICULDADES[Game.dificuldade].vidaMul * Game.mulVidaChefe,
+        vida: def.vida * mul * DIFICULDADES[Game.dificuldade].vidaMul * Game.mulVidaChefe,
         vel: def.vel,
         dano: def.dano * multiplicadorDano(),
         xp: def.xp, ouro: def.ouro,
@@ -3828,6 +4102,120 @@ function ataqueDeChefe(e, dt) {
 }
 
 /* =========================================================
+   OS PACTOS DO MORDREK
+   ========================================================= */
+
+/** Quanto Mordrek ficou mais forte por causa dos pactos aceitos. */
+function forcaDoMordrek() {
+    return 1 + Game.pactosAceitos * PACTO_FORCA_MORDREK;
+}
+
+/** Chegou a hora de o Ceifador aparecer? */
+function verificarPacto() {
+    if (Game.pactosOferecidos >= PACTO_MINUTOS.length) return;
+    if (Game.chefeAtivo || Game.filaNivel > 0) return;      // nunca por cima de um chefe
+    if (Game.tempo < PACTO_MINUTOS[Game.pactosOferecidos]) return;
+    abrirTelaPacto();
+}
+
+/** Sorteia dois pactos ainda não usados nesta partida. */
+function sortearPactos() {
+    const livres = PACTOS.filter(x => !Game.pactosUsados.includes(x.id));
+    const fonte = livres.length >= 2 ? livres : PACTOS;
+    return shuffled(fonte).slice(0, 2);
+}
+
+function abrirTelaPacto() {
+    Game.pactosOferecidos++;
+    Game.estado = 'pacto';
+    esconderDica();
+
+    const opcoes = sortearPactos();
+    Game.pactoAtual = opcoes;
+
+    document.getElementById('pacto-vez').textContent =
+        Game.pactosOferecidos + 'º encontro de ' + PACTO_MINUTOS.length;
+    document.getElementById('pacto-forca').textContent =
+        Game.pactosAceitos === 0
+            ? 'Cada pacto aceito deixa Mordrek 15% mais forte no Purgatório.'
+            : 'Mordrek já está +' + Math.round(Game.pactosAceitos * PACTO_FORCA_MORDREK * 100) +
+              '% mais forte no Purgatório (' + Game.pactosAceitos +
+              (Game.pactosAceitos === 1 ? ' pacto aceito' : ' pactos aceitos') + ').';
+
+    const cura = Math.round(Game.jogador.vidaMax * PACTO_CURA_RECUSA);
+    document.getElementById('btn-recusar').textContent = '✋ Recusar — cura ' + cura + ' de vida';
+
+    const cx = document.getElementById('lista-pactos');
+    cx.innerHTML = '';
+    for (const pacto of opcoes) {
+        const b = document.createElement('button');
+        b.className = 'card-pacto';
+        b.innerHTML = `
+            <div class="pacto-icone">${pacto.icone}</div>
+            <div class="pacto-corpo">
+                <div class="pacto-nome">${pacto.nome}</div>
+                <div class="pacto-ganho">+ ${pacto.ganho}</div>
+                <div class="pacto-preco">− ${pacto.preco}</div>
+            </div>
+        `;
+        b.addEventListener('click', () => aceitarPacto(pacto));
+        cx.appendChild(b);
+    }
+
+    desenharRetratoMordrek();
+    mostrarTela('tela-pacto');
+    Som.iniciar();
+    Som.efeito('chefe');
+}
+
+/** Mostra o Ceifador na tela do pacto, usando o mesmo sprite do jogo. */
+function desenharRetratoMordrek() {
+    const tela = document.getElementById('retrato-mordrek');
+    if (!tela) return;
+    const g = tela.getContext('2d');
+    const spr = SPR.chefe_ceifador;
+    g.clearRect(0, 0, tela.width, tela.height);
+    if (!spr) return;
+    g.imageSmoothingEnabled = false;
+    const esc = Math.min(tela.width / spr.w, tela.height / spr.h);
+    const w = spr.w * esc, h = spr.h * esc;
+    desenharBrilho(g, tela.width / 2, tela.height / 2, tela.width * 0.55, 'rgba(138,255,208,0.35)', 0.8);
+    g.drawImage(spr.dir, (tela.width - w) / 2, (tela.height - h) / 2, w, h);
+}
+
+function aceitarPacto(pacto) {
+    const p = Game.jogador;
+    Som.efeito('compra');
+    pacto.aplicar(p);
+    Game.pactosUsados.push(pacto.id);
+    Game.pactosAceitos++;
+    Game.hudSujo = true;
+    fecharTelaPacto();
+    mostrarAviso('PACTO SELADO: ' + pacto.nome, 2.4);
+    criarEfeito({ tipo: 'aneis', x: p.x, y: p.y, raio: 180, vida: 0.6, cor: '#8affd0' });
+    Game.tremor = Math.max(Game.tremor, 8);
+}
+
+function recusarPacto() {
+    const p = Game.jogador;
+    const cura = p.vidaMax * PACTO_CURA_RECUSA;
+    curarJogador(cura);
+    Som.efeito('cura');
+    fecharTelaPacto();
+    mostrarAviso('Você recusou. +' + Math.round(cura) + ' de vida', 2);
+    criarTexto(p.x, p.y - 36, '+' + Math.round(cura), '#7fff8a', 19);
+}
+
+function fecharTelaPacto() {
+    Game.pactoAtual = null;
+    mostrarTela(null);
+    Game.estado = 'jogando';
+    Game.ultimoQuadro = performance.now();
+    // se um nível ficou esperando enquanto o Ceifador falava, abre agora
+    if (Game.filaNivel > 0) abrirTelaNivel();
+}
+
+/* =========================================================
    O PURGATÓRIO
    Segunda chance: o herói recusa a morte e enfrenta Mordrek
    com exatamente as armas e os atributos que tinha ao cair.
@@ -3862,8 +4250,8 @@ function entrarNoPurgatorio() {
         nome: CEIFADOR.nome, sprite: CEIFADOR.sprite,
         x: 0, y: -210, vx: 0, vy: 0,
         escala: CEIFADOR.escala, r: CEIFADOR.r,
-        vidaMax: CEIFADOR.vida(p.nivel) * DIFICULDADES[Game.dificuldade].vidaMul,
-        vida: CEIFADOR.vida(p.nivel) * DIFICULDADES[Game.dificuldade].vidaMul,
+        vidaMax: CEIFADOR.vida(p.nivel) * DIFICULDADES[Game.dificuldade].vidaMul * forcaDoMordrek(),
+        vida: CEIFADOR.vida(p.nivel) * DIFICULDADES[Game.dificuldade].vidaMul * forcaDoMordrek(),
         vel: CEIFADOR.vel,
         dano: CEIFADOR.dano * (1 + Game.tempo / 60 * 0.06),
         xp: 0, ouro: 0,
@@ -4413,6 +4801,7 @@ function matarInimigo(e) {
     e.morto = true;
     Game.abates++;
     poderConta(e);
+    if (Game.jogador.curaPorAbate > 0) curarJogador(Game.jogador.curaPorAbate);
     criarParticulas(e.x, e.y, e.chefe ? 26 : (e.elite ? 14 : 6), e.chefe ? '#ff5a5a' : '#c0393b', e.chefe ? 220 : 130);
     Som.efeito('morte');
 
@@ -5368,6 +5757,7 @@ function configurarMenus() {
     clique('btn-reiniciar-vitoria', () => iniciarPartida(Game.ultimoHeroi, Game.dificuldade));
     clique('btn-purgatorio', () => entrarNoPurgatorio());
     clique('btn-reroll', () => rerolarCartas());
+    clique('btn-recusar', () => recusarPacto());
     clique('btn-infinito', () => continuarInfinito());
     clique('btn-menu-valhalla', () => voltarAoMenu());
     clique('btn-reiniciar-valhalla', () => iniciarPartida(Game.ultimoHeroi, Game.dificuldade));
@@ -5478,6 +5868,7 @@ function montarSelecaoHerois() {
             <div class="heroi-desc">${bloqueado && h.segredo ? 'Um herói ainda por merecer.' : h.desc}</div>
             <div class="heroi-detalhe">${h.detalhe}</div>
             <div class="heroi-arma">Arma inicial: <b>${ARMAS[h.arma].nome}</b></div>
+            ${h.dica && !(bloqueado && h.segredo) ? `<div class="heroi-dica">💡 ${h.dica}</div>` : ''}
             ${PODERES[h.id] && !(bloqueado && h.segredo) ? `<div class="heroi-poder">
                 <div class="poder-titulo">${PODERES[h.id].icone} ${PODERES[h.id].nome}</div>
                 <div class="poder-desc">${PODERES[h.id].desc}</div>
